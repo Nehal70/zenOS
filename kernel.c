@@ -1,6 +1,26 @@
 // kernel.c - main kernel code
 // handles terminal output and kernel initialization
 
+// type definitions (must come first)
+typedef unsigned char uint8_t;
+typedef unsigned short uint16_t;
+typedef unsigned int size_t;
+typedef unsigned char bool;
+#define true 1
+#define false 0
+
+// forward declarations for external functions
+void interrupts_init(void);
+void keyboard_init(void);
+bool keyboard_has_char(void);
+char keyboard_read_char(void);
+
+// shell functions
+void shell_init(void);
+char* shell_read_line(void);
+int shell_parse_line(char* line, char** tokens, int max_tokens);
+int shell_execute_command(int argc, char** argv);
+
 // VGA text mode constants
 #define VGA_WIDTH 80
 #define VGA_HEIGHT 25
@@ -31,11 +51,6 @@
 static size_t terminal_row = 0;
 static size_t terminal_column = 0;
 static uint8_t terminal_color = VGA_COLOR(COLOR_LIGHT_GRAY, COLOR_BLACK);
-
-// type definitions
-typedef unsigned char uint8_t;
-typedef unsigned short uint16_t;
-typedef unsigned int size_t;
 
 // create VGA entry (character + color)
 static inline uint16_t vga_entry(unsigned char uc, uint8_t color) {
@@ -99,6 +114,46 @@ void kernel_main(void) {
     // print welcome messages
     terminal_writestring("Hello, World from zenOS!\n");
     terminal_writestring("Welcome to your custom operating system.\n");
-    terminal_writestring("This is a minimal kernel running in QEMU.\n");
+    terminal_writestring("Simple shell is now available!\n");
+    terminal_writestring("Type 'help' to see available commands.\n\n");
+    
+    // initialize interrupts and keyboard
+    interrupts_init();
+    keyboard_init();
+    
+    // initialize shell (registers commands)
+    shell_init();
+    
+    // token buffer for parsing
+    char* tokens[32];  // SHELL_MAX_TOKENS
+    
+    // main shell loop
+    while (1) {
+        // read a line from keyboard
+        char* line = shell_read_line();
+        
+        // skip empty lines
+        if (line[0] == '\0') {
+            continue;
+        }
+        
+        // parse line into tokens
+        int argc = shell_parse_line(line, tokens, 32);
+        
+        if (argc == 0) {
+            continue;  // empty line
+        }
+        
+        // execute command
+        int result = shell_execute_command(argc, tokens);
+        
+        // handle unknown command
+        if (result != 0) {
+            terminal_writestring("Unknown command: ");
+            terminal_writestring(tokens[0]);
+            terminal_writestring("\nType 'help' for available commands.\n");
+        }
+    }
 }
+
 

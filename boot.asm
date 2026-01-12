@@ -14,9 +14,16 @@ header_end:
               section .text
               global _start
               
+              ; mark stack as non-executable (fixes linker warning)
+              section .note.GNU-stack,"",@progbits
+              
 _start: 
-              mov rsp, stack_top ; set up stack pointer
+              mov esp, stack_top ; set up stack pointer (32-bit register)
               cld ; clear direction flag (C code expects this)
+              
+              ; initialize IDT before enabling interrupts
+              extern idt_init
+              call idt_init
               
               extern kernel_main
               call kernel_main ; jump to our C code
@@ -29,7 +36,7 @@ _start:
               
               ; stack memory - C functions need this
               section .bss
-              align 16
+              align 4
               
 stack_bottom: 
               resb 16384 ; 16KB stack
